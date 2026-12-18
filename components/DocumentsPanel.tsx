@@ -47,6 +47,11 @@ export default function DocumentsPanel({ projectId, organizationId }: { projectI
   const [updatingDisciplineId, setUpdatingDisciplineId] = useState<string | null>(null);
   const [analyzingProject, setAnalyzingProject] = useState(false);
   const [calculatingQuantities, setCalculatingQuantities] = useState(false);
+  const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
+  const [computandoId, setComputandoId] = useState<string | null>(null);
+  function alternar(id: string) {
+    setSeleccion((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  }
   const [analyzeMessage, setAnalyzeMessage] = useState<string | null>(null);
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   const [viewerName, setViewerName] = useState<string>("");
@@ -214,18 +219,19 @@ export default function DocumentsPanel({ projectId, organizationId }: { projectI
     } catch { setError("Error de conexión al analizar el proyecto."); setAnalyzingProject(false); }
   }
 
-  async function handleCalculateQuantities() {
+  async function handleCalculateQuantities(ids?: string[]) {
+    if (ids && ids.length === 1) setComputandoId(ids[0]);
     setCalculatingQuantities(true);
     setAnalyzeMessage(null);
     setError(null);
     try {
-      const res = await fetch("/api/analizar-computo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectId }) });
+      const res = await fetch("/api/analizar-computo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ projectId, documentIds: ids ?? [] }) });
       const data = await res.json();
-      if (!res.ok) { setError(data.error || "No se pudo calcular el cómputo."); setCalculatingQuantities(false); return; }
-      setAnalyzeMessage(data.count > 0 ? `Cómputo calculado: ${data.count} ítem(s) de materiales sobre ${data.documentsAnalyzed} documento(s).` : `No se pudo estimar ningún ítem con la información disponible en los ${data.documentsAnalyzed} documento(s).`);
+      if (!res.ok) { setError(data.error || "No se pudo calcular el cómputo."); setCalculatingQuantities(false); setComputandoId(null); return; }
+      setAnalyzeMessage(data.count > 0 ? `Cómputo calculado: ${data.count} ítem(s) de materiales sobre ${data.documentsAnalyzed} plano(s).${data.failed?.length ? " No se pudo computar: " + data.failed.join(", ") + "." : ""}` : `No se pudo estimar ningún ítem con la información disponible en los ${data.documentsAnalyzed} documento(s).`);
       setCalculatingQuantities(false);
       window.location.reload();
-    } catch { setError("Error de conexión al calcular el cómputo."); setCalculatingQuantities(false); }
+    } catch { setError("Error de conexión al calcular el cómputo."); setCalculatingQuantities(false); setComputandoId(null); }
   }
 
   return (
@@ -251,17 +257,21 @@ export default function DocumentsPanel({ projectId, organizationId }: { projectI
           </button>
           <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleCameraChange} />
 
-          {documents.length > 1 && (
+          {documents.length > 0 && (
             <>
               <button onClick={handleAnalyzeProject} disabled={analyzingProject}
                 className="flex items-center gap-1.5 bg-graphite-800 hover:bg-graphite-700 border border-blueprint-500/40 disabled:opacity-50 text-blueprint-400 text-xs font-medium px-3 py-1.5 rounded-md transition-colors">
                 {analyzingProject ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Layers className="w-3.5 h-3.5" strokeWidth={1.5} />}
                 {analyzingProject ? "Analizando proyecto..." : "Analizar proyecto completo"}
               </button>
-              <button onClick={handleCalculateQuantities} disabled={calculatingQuantities}
+              <button onClick={() => setSeleccion(seleccion.size === documents.length ? new Set() : new Set(documents.map((d) => d.id)))}
+                className="flex items-center gap-1.5 bg-graphite-800 border border-graphite-600 text-graphite-300 text-xs font-medium px-3 py-1.5 rounded-md">
+                {seleccion.size === documents.length ? "Quitar selección" : "Seleccionar todos"}
+              </button>
+              <button onClick={() => handleCalculateQuantities(seleccion.size > 0 ? Array.from(seleccion) : undefined)} disabled={calculatingQuantities}
                 className="flex items-center gap-1.5 bg-graphite-800 hover:bg-graphite-700 border border-graphite-600 disabled:opacity-50 text-graphite-300 text-xs font-medium px-3 py-1.5 rounded-md transition-colors">
                 {calculatingQuantities ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calculator className="w-3.5 h-3.5" strokeWidth={1.5} />}
-                {calculatingQuantities ? "Calculando..." : "Calcular cómputo"}
+                {calculatingQuantities ? "Calculando..." : seleccion.size > 0 ? `Calcular cómputo (${seleccion.size} ${seleccion.size === 1 ? "plano" : "planos"})` : "Calcular cómputo de todos"}
               </button>
             </>
           )}
@@ -286,6 +296,7 @@ export default function DocumentsPanel({ projectId, organizationId }: { projectI
             return (
               <div key={doc.id} className="bg-graphite-900 border border-graphite-700 rounded-lg p-3.5 flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3 min-w-0">
+                  <input type="checkbox" checked={seleccion.has(doc.id)} onChange={() => alternar(doc.id)} title="Elegir para el cómputo" className="w-4 h-4 shrink-0 accent-[#b8915a]" />
                   {docIsImage ? <ImageIcon className="w-4 h-4 text-blueprint-400 shrink-0" strokeWidth={1.5} /> : <FileText className="w-4 h-4 text-blueprint-400 shrink-0" strokeWidth={1.5} />}
                   <div className="min-w-0">
                     <p className="text-graphite-100 text-sm truncate">{doc.name}</p>
@@ -317,6 +328,11 @@ export default function DocumentsPanel({ projectId, organizationId }: { projectI
                       {analyzingId === doc.id ? "Analizando..." : "Analizar"}
                     </button>
                   )}
+                  <button onClick={() => handleCalculateQuantities([doc.id])} disabled={calculatingQuantities}
+                    className="flex items-center gap-1 px-2 py-1.5 text-xs text-blueprint-400 hover:bg-graphite-800 rounded-md transition-colors disabled:opacity-50" title="Computar solo este plano">
+                    {computandoId === doc.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Calculator className="w-3.5 h-3.5" strokeWidth={1.5} />}
+                    {computandoId === doc.id ? "Computando..." : "Computar"}
+                  </button>
                   <button onClick={() => handleView(doc)} className="p-1.5 text-graphite-400 hover:text-blueprint-400 hover:bg-graphite-800 rounded-md transition-colors" title="Ver documento">
                     <Eye className="w-4 h-4" strokeWidth={1.5} />
                   </button>

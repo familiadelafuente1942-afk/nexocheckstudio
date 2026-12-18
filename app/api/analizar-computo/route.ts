@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
 
-  const { projectId } = await request.json();
+  const { projectId, documentIds } = await request.json();
 
   if (!projectId) {
     return NextResponse.json({ error: "Falta projectId" }, { status: 400 });
@@ -32,57 +32,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Obra no encontrada" }, { status: 404 });
   }
 
-  const { data: docs, error: docsError } = await supabase
+  const { data: allDocs, error: docsError } = await supabase
     .from("documents")
-    .select("id, name, discipline, file_path")
+    .select("id, name, discipline, file_path, mime_type")
     .eq("project_id", projectId)
     .order("created_at", { ascending: true });
 
-  if (docsError || !docs || docs.length === 0) {
+  if (docsError || !allDocs || allDocs.length === 0) {
     return NextResponse.json({ error: "No hay documentos para calcular el cómputo" }, { status: 400 });
   }
 
+  // Si el usuario eligió planos, se computan solo esos; si no, todos.
+  const eligioAlgunos = Array.isArray(documentIds) && documentIds.length > 0;
+  const docs = eligioAlgunos ? allDocs.filter((d) => documentIds.includes(d.id)) : allDocs;
+
+  if (docs.length === 0) {
+    return NextResponse.json({ error: "No se encontraron los planos elegidos" }, { status: 400 });
+  }
   if (docs.length > MAX_DOCUMENTS) {
     return NextResponse.json(
-      { error: `Por ahora se pueden procesar hasta ${MAX_DOCUMENTS} documentos juntos. Esta obra tiene ${docs.length}.` },
+      { error: `Por ahora se pueden procesar hasta ${MAX_DOCUMENTS} planos juntos. Elegiste ${docs.length}.` },
       { status: 400 }
     );
   }
-
-  const contentBlocks: Array<Record<string, unknown>> = [];
-
-  for (const doc of docs) {
-    const { data: signedUrlData, error: signError } = await supabase.storage
-      .from("documentos")
-      .createSignedUrl(doc.file_path, 60);
-
-    if (signError || !signedUrlData) continue;
-
-    const fileResponse = await fetch(signedUrlData.signedUrl);
-    const fileBuffer = await fileResponse.arrayBuffer();
-    const base64 = Buffer.from(fileBuffer).toString("base64");
-
-    contentBlocks.push({
-      type: "document",
-      source: {
-        type: "base64",
-        media_type: "application/pdf",
-        data: base64,
-      },
-      title: doc.name,
-    });
-  }
-
-  if (contentBlocks.length === 0) {
-    return NextResponse.json({ error: "No se pudo acceder a ningún documento" }, { status: 500 });
-  }
-
-  const docList = docs.map((d) => `- ${d.name} (${d.discipline})`).join("\n");
-
-  contentBlocks.push({
-    type: "text",
-    text: `Calculá el cómputo de materiales de esta obra: "${project.name}". Documentos incluidos:\n${docList}\n\nEstimá cantidades únicamente cuando exista información suficiente en los planos (medidas, superficies, cotas). Para cada ítem indicá en "source_documents" de qué documento(s) sale el dato.`,
-  });
 
   const systemPrompt = `Sos un asistente técnico de cómputo y presupuesto de obras de construcción. Analizás planos técnicos para identificar y cuantificar materiales y elementos constructivos.
 
@@ -108,9 +80,19 @@ Reglas:
 }
 
 Si no hay información suficiente para ningún ítem, devolvé { "items": [] }.
-Generá como máximo 20 ítems, priorizando los más significativos para el presupuesto de obra.`;
+Cuantificá TODO lo que sea medible en este plano (no solo un elemento): estructura, superficies, volúmenes, aberturas, instalaciones visibles. Generá como máximo 25 ítems, priorizando los más significativos para el presupuesto de obra.`;
 
-  try {
+  // Cada plano se computa por separado (así ninguno queda sin computar) y en paralelo.
+  async function computarPlano(d: (typeof docs)[number]) {
+    const { data: signedUrlData, error: signError } = await supabase.storage
+      .from("documentos")
+      .createSignedUrl(d.file_path, 120);
+    if (signError || !signedUrlData) throw new Error("No se pudo acceder al archivo");
+
+    const fileResponse = await fetch(signedUrlData.signedUrl);
+    const base64 = Buffer.from(await fileResponse.arrayBuffer()).toString("base64");
+    const esImagen = !!d.mime_type && d.mime_type.startsWith("image/");
+
     const anthropicResponse = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: {
@@ -120,57 +102,66 @@ Generá como máximo 20 ítems, priorizando los más significativos para el pres
       },
       body: JSON.stringify({
         model: "claude-sonnet-5",
-        max_tokens: 6000,
+        max_tokens: 5000,
         system: systemPrompt,
         messages: [
           {
             role: "user",
-            content: contentBlocks,
+            content: [
+              esImagen
+                ? { type: "image", source: { type: "base64", media_type: d.mime_type, data: base64 } }
+                : { type: "document", source: { type: "base64", media_type: "application/pdf", data: base64 }, title: d.name },
+              {
+                type: "text",
+                text: `Calculá el cómputo de materiales de este plano de la obra "${project!.name}". Plano: "${d.name}" (${d.discipline}). En "source_documents" poné exactamente ["${d.name}"].`,
+              },
+            ],
           },
         ],
       }),
     });
-
-    if (!anthropicResponse.ok) {
-      const errText = await anthropicResponse.text();
-      return NextResponse.json(
-        { error: "Error al calcular el cómputo con IA", detail: errText },
-        { status: 500 }
-      );
-    }
+    if (!anthropicResponse.ok) throw new Error("Error de IA");
 
     const result = await anthropicResponse.json();
     const textBlock = result.content?.find((c: { type: string }) => c.type === "text");
-    const rawText = textBlock?.text ?? "{}";
-    const cleaned = rawText.replace(/```json|```/g, "").trim();
+    const cleaned = (textBlock?.text ?? "{}").replace(/```json|```/g, "").trim();
+    const parsed = JSON.parse(cleaned) as { items?: Array<Record<string, unknown>> };
+    return (parsed.items ?? []).map((it) => ({
+      project_id: project!.id,
+      organization_id: project!.organization_id,
+      document_id: d.id,
+      material: it.material ?? "Sin especificar",
+      description: it.description ?? null,
+      unit: it.unit ?? "un",
+      quantity: it.quantity ?? 0,
+      waste_percent: it.waste_percent ?? 0,
+      confidence_score: it.confidence_score ?? 70,
+      source_documents: d.name,
+    }));
+  }
 
-    let parsed: { items: Array<Record<string, unknown>> };
-    try {
-      parsed = JSON.parse(cleaned);
-    } catch {
-      return NextResponse.json({ error: "La IA devolvió un formato inválido" }, { status: 500 });
+  try {
+    const resultados = await Promise.allSettled(docs.map((d) => computarPlano(d)));
+    const filas = resultados.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+    const fallaron = resultados
+      .map((r, i) => (r.status === "rejected" ? docs[i].name : null))
+      .filter(Boolean) as string[];
+
+    if (filas.length === 0 && fallaron.length === docs.length) {
+      return NextResponse.json({ error: "No se pudo calcular el cómputo de los planos elegidos." }, { status: 500 });
     }
 
-    const items = parsed.items ?? [];
+    // Se reemplaza el cómputo anterior de estos planos (y el viejo conjunto, si se computó todo) para no duplicar.
+    const okIds = docs.filter((d) => !fallaron.includes(d.name)).map((d) => d.id);
+    if (okIds.length > 0) {
+      await supabase.from("quantity_items").delete().eq("project_id", project.id).in("document_id", okIds);
+      if (!eligioAlgunos && fallaron.length === 0) {
+        await supabase.from("quantity_items").delete().eq("project_id", project.id).is("document_id", null);
+      }
+    }
 
-    if (items.length > 0) {
-      const rows = items.map((it) => ({
-        project_id: project.id,
-        organization_id: project.organization_id,
-        document_id: null,
-        material: it.material ?? "Sin especificar",
-        description: it.description ?? null,
-        unit: it.unit ?? "un",
-        quantity: it.quantity ?? 0,
-        waste_percent: it.waste_percent ?? 0,
-        confidence_score: it.confidence_score ?? 70,
-        source_documents: Array.isArray(it.source_documents)
-          ? (it.source_documents as string[]).join(", ")
-          : null,
-      }));
-
-      const { error: insertError } = await supabase.from("quantity_items").insert(rows);
-
+    if (filas.length > 0) {
+      const { error: insertError } = await supabase.from("quantity_items").insert(filas);
       if (insertError) {
         return NextResponse.json(
           { error: "No se pudo guardar el cómputo", detail: insertError.message },
@@ -179,7 +170,7 @@ Generá como máximo 20 ítems, priorizando los más significativos para el pres
       }
     }
 
-    return NextResponse.json({ success: true, count: items.length, documentsAnalyzed: docs.length });
+    return NextResponse.json({ success: true, count: filas.length, documentsAnalyzed: docs.length, failed: fallaron });
   } catch (err) {
     return NextResponse.json(
       { error: "Error inesperado al calcular el cómputo", detail: String(err) },
