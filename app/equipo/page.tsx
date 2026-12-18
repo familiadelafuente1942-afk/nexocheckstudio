@@ -1,5 +1,6 @@
 import AppShell from "@/components/AppShell";
 import PageHeader from "@/components/PageHeader";
+import LinkInvitacion from "@/components/LinkInvitacion";
 import { getContexto } from "@/lib/contexto";
 
 export default async function EquipoPage() {
@@ -16,6 +17,7 @@ export default async function EquipoPage() {
     <AppShell>
       <PageHeader org={orgName} title="Equipo" />
       <div className="p-6 space-y-2">
+        <div className="mb-3"><LinkInvitacion orgId={orgId} /></div>
         {(miembros ?? []).map((m) => (
           <div key={m.profile_id} className="bg-graphite-900 border border-graphite-700 rounded-lg p-3.5 flex items-center justify-between gap-3">
             <div className="min-w-0">

@@ -13,6 +13,24 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [linkEnviado, setLinkEnviado] = useState(false);
+  const siguiente = () => {
+    const n = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("next") : null;
+    return n && n.startsWith("/") ? n : "/";
+  };
+
+  async function entrarConLink() {
+    if (!email) { setError("Escribí tu correo para mandarte el link."); return; }
+    setLoading(true);
+    setError(null);
+    const { error } = await supabase.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(siguiente())}` },
+    });
+    setLoading(false);
+    if (error) { setError("No se pudo mandar el link. Probá de nuevo."); return; }
+    setLinkEnviado(true);
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -27,7 +45,7 @@ export default function LoginPage() {
       return;
     }
 
-    router.push("/");
+    router.push(siguiente());
     router.refresh();
   }
 
@@ -68,7 +86,6 @@ export default function LoginPage() {
               </label>
               <input
                 type="password"
-                required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full bg-graphite-800 border border-graphite-600 rounded-md px-3 py-2 text-sm text-graphite-100 outline-none focus:border-blueprint-500 focus:ring-1 focus:ring-blueprint-500 transition-colors"
@@ -87,6 +104,17 @@ export default function LoginPage() {
             >
               {loading ? "Ingresando..." : "Ingresar"}
             </button>
+            <button
+              type="button"
+              onClick={entrarConLink}
+              disabled={loading}
+              className="w-full text-sm text-blueprint-400 hover:text-blueprint-300 py-1.5"
+            >
+              Entrar sin contraseña (te mandamos un link al correo)
+            </button>
+            {linkEnviado && (
+              <p className="text-graphite-300 text-xs">Listo: te mandamos un link a {email}. Abrilo desde este dispositivo.</p>
+            )}
           </form>
         </div>
 
