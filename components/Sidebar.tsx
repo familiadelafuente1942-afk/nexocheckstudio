@@ -92,17 +92,17 @@ export default function Sidebar() {
                 const Icon = it.icon;
                 return (
                   <Link key={it.label} href={it.href} onClick={() => setMas(false)} className="flex flex-col items-center gap-1.5 py-2 text-center">
-                    <span className="ico-glass big"><Icon className="w-5 h-5" strokeWidth={1.5} /></span>
+                    <span className="inline-flex text-graphite-100"><Icon className="w-5 h-5" strokeWidth={1.5} /></span>
                     <span className="text-[11px] text-graphite-100 leading-tight">{it.label}</span>
                   </Link>
                 );
               })}
               <button onClick={cambiarTema} className="flex flex-col items-center gap-1.5 py-2 text-center">
-                <span className="ico-glass big">{claro ? <Moon className="w-5 h-5" strokeWidth={1.5} /> : <Sun className="w-5 h-5" strokeWidth={1.5} />}</span>
+                <span className="inline-flex text-graphite-100">{claro ? <Moon className="w-5 h-5" strokeWidth={1.5} /> : <Sun className="w-5 h-5" strokeWidth={1.5} />}</span>
                 <span className="text-[11px] text-graphite-100 leading-tight">{claro ? "Modo oscuro" : "Modo claro"}</span>
               </button>
               <button onClick={handleLogout} className="flex flex-col items-center gap-1.5 py-2 text-center">
-                <span className="ico-glass big"><LogOut className="w-5 h-5" strokeWidth={1.5} /></span>
+                <span className="inline-flex text-graphite-100"><LogOut className="w-5 h-5" strokeWidth={1.5} /></span>
                 <span className="text-[11px] text-graphite-100 leading-tight">Cerrar sesión</span>
               </button>
             </div>
@@ -111,19 +111,19 @@ export default function Sidebar() {
       )}
 
       <nav className="fixed bottom-3 left-0 right-0 z-50 flex justify-center pointer-events-none" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
-        <div className="nav-bottom pointer-events-auto flex items-center gap-1 p-1.5">
+        <div className="nav-bottom pointer-events-auto">
           {PRINCIPALES.map((it) => {
             const Icon = it.icon;
             const on = actual(it.href);
             return (
               <Link key={it.label} href={it.href} className={`nav-item ${on ? "on" : ""}`}>
-                <span className="ico-glass"><Icon className="w-[18px] h-[18px]" strokeWidth={1.5} /></span>
+                <span className="inline-flex"><Icon className="w-[22px] h-[22px]" strokeWidth={1.5} /></span>
                 <span>{it.label}</span>
               </Link>
             );
           })}
           <button onClick={() => setMas(!mas)} className={`nav-item ${mas ? "on" : ""}`}>
-            <span className="ico-glass"><MoreHorizontal className="w-[18px] h-[18px]" strokeWidth={1.5} /></span>
+            <span className="inline-flex"><MoreHorizontal className="w-[22px] h-[22px]" strokeWidth={1.5} /></span>
             <span>Más</span>
           </button>
         </div>
