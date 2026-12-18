@@ -8,23 +8,23 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        graphite: {
-          950: "#0B0D10", 900: "#12151A", 800: "#181C22", 700: "#22272F",
-          600: "#2E353F", 500: "#454E5A", 400: "#6B7480", 300: "#98A1AB",
-          200: "#C6CCD3", 100: "#E9ECEF",
-        },
-        blueprint: { 500: "#3D7EFF", 400: "#5C93FF", 300: "#8FB4FF" },
+        graphite: Object.fromEntries(
+          [950, 900, 800, 700, 600, 500, 400, 300, 200, 100].map((n) => [n, `rgb(var(--gr-${n}) / <alpha-value>)`])
+        ),
+        blueprint: Object.fromEntries(
+          [500, 400, 300].map((n) => [n, `rgb(var(--au-${n}) / <alpha-value>)`])
+        ),
         signal: {
           critical: "#E5484D", high: "#F5A623", medium: "#E9C46A",
           low: "#6B7480", info: "#3D7EFF", ok: "#2FB380",
         },
       },
       fontFamily: {
-        display: ["var(--font-display)"],
-        body: ["var(--font-body)"],
-        mono: ["var(--font-mono)"],
+        display: ["var(--font-livella)", "Georgia", "serif"],
+        body: ["var(--font-livella)", "Georgia", "serif"],
+        mono: ["var(--font-livella)", "Georgia", "serif"],
       },
-      borderRadius: { sm: "4px", md: "6px", lg: "10px" },
+      borderRadius: { sm: "8px", md: "12px", lg: "18px" },
     },
   },
   plugins: [],

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   LayoutDashboard, FileStack, Boxes, ShieldAlert, ListChecks, Package, Calculator,
   FileCheck2, GitCompareArrows, FileQuestion, Bot, FileBarChart, BookMarked, Users,
-  Settings, ScanLine, LogOut, X, Image as ImageIcon,
+  Settings, LogOut, X, Image as ImageIcon, Sun, Moon,
 } from "lucide-react";
 
 export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; onClose: () => void; }) {
@@ -51,6 +51,17 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; 
     { label: "Configuración", href: "/configuracion", icon: Settings, active: true },
   ];
 
+  const [claro, setClaro] = useState(false);
+  useEffect(() => {
+    setClaro(document.documentElement.getAttribute("data-tema") === "claro");
+  }, []);
+  function cambiarTema() {
+    const nuevo = claro ? "oscuro" : "claro";
+    document.documentElement.setAttribute("data-tema", nuevo);
+    try { localStorage.setItem("lcs_tema", nuevo); } catch {}
+    setClaro(!claro);
+  }
+
   async function handleLogout() {
     await supabase.auth.signOut();
     router.push("/login");
@@ -63,8 +74,8 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; 
       <aside className={`w-60 shrink-0 h-screen bg-graphite-900 border-r border-graphite-700 flex flex-col fixed md:sticky top-0 z-50 transition-transform duration-200 ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
         <div className="h-16 flex items-center justify-between gap-2 px-5 border-b border-graphite-700">
           <div className="flex items-center gap-2">
-            <ScanLine className="w-4.5 h-4.5 text-blueprint-400" strokeWidth={1.5} />
-            <span className="font-display text-sm tracking-tight text-graphite-100">NEXOCHECKSTUDIO</span>
+            <img src="/livella/icon-192.png" alt="Livella" width={28} height={28} className="rounded-lg shadow-lg" />
+            <span className="font-display text-sm tracking-tight text-graphite-100">LIVELLACHECKSTUDIO</span>
           </div>
           <button onClick={onClose} className="md:hidden text-graphite-400 p-1">
             <X className="w-4 h-4" strokeWidth={1.5} />
@@ -77,7 +88,7 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; 
             return (
               <Link key={item.label} href={item.active ? item.href : "#"} onClick={onClose} aria-disabled={!item.active}
                 className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${isCurrent ? "bg-graphite-800 text-graphite-100" : item.active ? "text-graphite-300 hover:bg-graphite-800 hover:text-graphite-100" : "text-graphite-500 cursor-default"}`}>
-                <Icon className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+                <span className="ico-glass"><Icon className="w-4 h-4 shrink-0" strokeWidth={1.5} /></span>
                 <span className="truncate">{item.label}</span>
                 {!item.active && item.etapa && <span className="ml-auto text-[10px] font-mono text-graphite-600">ETAPA {item.etapa}</span>}
               </Link>
@@ -85,8 +96,11 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; 
           })}
         </nav>
         <div className="p-3 border-t border-graphite-700">
+          <button onClick={cambiarTema} className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-graphite-400 hover:bg-graphite-800 hover:text-graphite-100 w-full transition-colors">
+            <span className="ico-glass">{claro ? <Moon className="w-4 h-4" strokeWidth={1.5} /> : <Sun className="w-4 h-4" strokeWidth={1.5} />}</span> {claro ? "Modo oscuro" : "Modo claro"}
+          </button>
           <button onClick={handleLogout} className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-graphite-400 hover:bg-graphite-800 hover:text-graphite-100 w-full transition-colors">
-            <LogOut className="w-4 h-4" strokeWidth={1.5} /> Cerrar sesión
+            <span className="ico-glass"><LogOut className="w-4 h-4" strokeWidth={1.5} /></span> Cerrar sesión
           </button>
         </div>
       </aside>

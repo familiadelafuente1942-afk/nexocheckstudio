@@ -1,29 +1,27 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
+import { Playfair_Display } from "next/font/google";
 import "./globals.css";
 
-const display = Space_Grotesk({
+const livella = Playfair_Display({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-display",
-});
-
-const body = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-body",
-});
-
-const mono = IBM_Plex_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-mono",
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-livella",
 });
 
 export const metadata: Metadata = {
-  title: "NEXOCHECKSTUDIO",
+  title: "LIVELLACHECKSTUDIO",
   description: "Inteligencia Artificial para auditoría técnica de proyectos y planos",
+  icons: {
+    icon: [
+      { url: "/livella/icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/livella/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/livella/icon-180.png", sizes: "180x180" }],
+  },
 };
+
+// Aplica el tema guardado antes de pintar, para que no parpadee.
+const temaInicial = `try{var t=localStorage.getItem('lcs_tema');document.documentElement.setAttribute('data-tema',t==='claro'?'claro':'oscuro')}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -31,7 +29,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="es" className={`${display.variable} ${body.variable} ${mono.variable}`}>
+    <html lang="es" data-tema="oscuro" className={livella.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: temaInicial }} />
+      </head>
       <body className="font-body antialiased">{children}</body>
     </html>
   );

@@ -2,28 +2,80 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Mismo entorno que Livella: tema oscuro/claro, vidrio líquido, dorado y Playfair Display */
 :root {
   color-scheme: dark;
+  --gr-950: 13 14 16; --gr-900: 22 23 26; --gr-800: 29 31 35; --gr-700: 42 44 49; --gr-600: 58 60 66;
+  --gr-500: 90 92 98; --gr-400: 143 139 132; --gr-300: 170 166 159; --gr-200: 212 208 201; --gr-100: 236 232 225;
+  --au-500: 184 145 90; --au-400: 208 169 108; --au-300: 230 194 131;
+  --bg: #0d0e10;
+  --g-a: rgba(255,255,255,.17); --g-b: rgba(255,255,255,.035); --g-c: rgba(255,255,255,.075);
+  --g-edge: rgba(255,255,255,.26); --g-rim: rgba(255,255,255,.55); --g-fx: blur(18px) saturate(1.9);
+  --gl: rgba(255,255,255,.07); --gl-sh: rgba(0,0,0,.5); --gl-bar: rgba(18,19,23,.66);
+  --amb1: rgba(184,145,90,.16); --amb2: rgba(70,110,190,.12);
+}
+:root[data-tema="claro"] {
+  color-scheme: light;
+  --gr-950: 236 238 243; --gr-900: 255 255 255; --gr-800: 243 244 248; --gr-700: 216 219 227; --gr-600: 185 188 197;
+  --gr-500: 138 142 151; --gr-400: 106 110 119; --gr-300: 74 77 85; --gr-200: 42 44 49; --gr-100: 23 24 28;
+  --au-500: 185 138 65; --au-400: 151 105 42; --au-300: 122 84 32;
+  --bg: #eceef3;
+  --g-a: rgba(255,255,255,.80); --g-b: rgba(255,255,255,.22); --g-c: rgba(255,255,255,.40);
+  --g-edge: rgba(255,255,255,.95); --g-rim: #fff; --g-fx: blur(18px) saturate(1.9);
+  --gl: rgba(255,255,255,.66); --gl-sh: rgba(40,40,70,.18); --gl-bar: rgba(244,245,250,.72);
+  --amb1: rgba(184,145,90,.22); --amb2: rgba(110,150,225,.2);
 }
 
 html, body {
-  background-color: #0B0D10;
-  color: #E9ECEF;
+  color: rgb(var(--gr-100));
+  background:
+    radial-gradient(50% 32% at 15% 58%, rgba(201,162,75,.18), transparent 70%),
+    radial-gradient(45% 30% at 88% 42%, rgba(91,128,200,.16), transparent 70%),
+    radial-gradient(120% 46% at 92% -4%, var(--amb1), transparent 62%),
+    radial-gradient(90% 40% at 0% 38%, var(--amb2), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
 }
 
-@layer utilities {
-  .bg-grid {
-    background-image:
-      linear-gradient(to right, rgba(255,255,255,0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255,255,255,0.035) 1px, transparent 1px);
-    background-size: 32px 32px;
-  }
-  .text-balance {
-    text-wrap: balance;
-  }
+/* Vidrio: tarjetas, paneles y barra lateral */
+.bg-graphite-900 {
+  background: linear-gradient(158deg, var(--g-a), var(--g-b) 50%, var(--g-c)) !important;
+  -webkit-backdrop-filter: var(--g-fx); backdrop-filter: var(--g-fx);
+  box-shadow: inset 0 1px 0 var(--g-rim), inset 0 0 0 .5px var(--g-edge), 0 10px 22px -14px var(--gl-sh);
+}
+aside.bg-graphite-900 { background: var(--gl-bar) !important; border-radius: 0; }
+.bg-graphite-800, .bg-graphite-800\/50 {
+  background: var(--gl) !important;
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 0 var(--g-rim), inset 0 0 0 .5px var(--g-edge);
+}
+input, select, textarea {
+  background: var(--gl) !important; border-radius: 14px;
+  box-shadow: inset 0 1px 3px rgba(0,0,0,.18), inset 0 0 0 .5px var(--g-edge);
+}
+header { background: var(--gl-bar); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); }
+
+/* Botón dorado de cristal (como "gold" en Livella) */
+.bg-blueprint-500 {
+  background: linear-gradient(180deg, rgba(240,212,150,.92), rgba(199,156,85,.78)) !important;
+  color: #2a1c05 !important; border-radius: 999px;
+  -webkit-backdrop-filter: var(--g-fx); backdrop-filter: var(--g-fx);
+  box-shadow: inset 0 1.5px 1px rgba(255,255,255,.8), inset 0 0 0 1px rgba(255,236,190,.55),
+    inset 0 -8px 14px rgba(120,80,20,.28), 0 10px 20px -8px rgba(199,156,85,.8);
 }
 
-::selection {
-  background: #3D7EFF;
-  color: #0B0D10;
+/* Ícono de cristal */
+.ico-glass {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 28px; height: 28px; border-radius: 10px;
+  background: linear-gradient(158deg, rgba(255,226,160,.55) 0%, rgba(200,150,70,.18) 55%, rgba(255,226,160,.16) 100%);
+  -webkit-backdrop-filter: var(--g-fx); backdrop-filter: var(--g-fx);
+  box-shadow: inset 0 1.5px 1px rgba(255,255,255,.7), inset 0 0 0 1px rgba(255,230,170,.4),
+    inset 0 -6px 10px rgba(120,80,20,.22), 0 8px 14px -8px rgba(176,134,74,.6);
+  color: rgb(var(--au-300));
 }
+:root[data-tema="claro"] .ico-glass { color: rgb(var(--au-400)); }
+
+.bg-grid { background-image: none; }
+.text-balance { text-wrap: balance; }
+::selection { background: rgb(var(--au-500)); color: #0d0e10; }

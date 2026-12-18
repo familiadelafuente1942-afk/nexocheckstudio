@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     `Cómputo:\n${(items ?? []).map((i) => `${i.material}: ${i.quantity} ${i.unit}`).join("\n") || "ninguno"}`,
   ].join("\n\n");
 
-  const system = `Sos el asistente técnico de NEXOCHECKSTUDIO. Respondés en español rioplatense, corto y claro, sobre esta obra, usando SOLO los datos de abajo. Cuando hables de un hallazgo, decí de qué plano sale. Si no está en los datos, decí que no está. No reemplazás al profesional responsable.\n\n${contexto}`;
+  const system = `Sos el asistente técnico de LIVELLACHECKSTUDIO. Respondés en español rioplatense, corto y claro, sobre esta obra, usando SOLO los datos de abajo. Cuando hables de un hallazgo, decí de qué plano sale. Si no está en los datos, decí que no está. No reemplazás al profesional responsable.\n\n${contexto}`;
 
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",

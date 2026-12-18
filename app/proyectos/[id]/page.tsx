@@ -65,7 +65,7 @@ export default async function ObraDetallePage({ params }: { params: { id: string
               name: project.name,
               clientName: project.client_name,
               location: project.location,
-              orgName: org?.name ?? "NEXOCHECKSTUDIO",
+              orgName: org?.name ?? "LIVELLACHECKSTUDIO",
             }}
           />
           <EditProjectButton project={project} />

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
-import { ScanLine } from "lucide-react";
+import { } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -35,9 +35,9 @@ export default function LoginPage() {
     <main className="min-h-screen bg-graphite-950 bg-grid flex items-center justify-center px-6">
       <div className="w-full max-w-sm">
         <div className="flex items-center gap-2 mb-10 justify-center">
-          <ScanLine className="w-5 h-5 text-blueprint-400" strokeWidth={1.5} />
+          <img src="/livella/icon-192.png" alt="Livella" width={36} height={36} className="rounded-xl shadow-lg" />
           <span className="font-display text-lg tracking-tight text-graphite-100">
-            NEXOCHECKSTUDIO
+            LIVELLACHECKSTUDIO
           </span>
         </div>
 

@@ -89,7 +89,19 @@ export default function ReportButton({
 
     doc.setFontSize(10);
     doc.setTextColor(120, 120, 120);
-    doc.text("NEXOCHECKSTUDIO", marginX, y);
+    try {
+      const resp = await fetch("/livella/icon-192.png");
+      const blob = await resp.blob();
+      const dataUrl: string = await new Promise((ok) => {
+        const fr = new FileReader();
+        fr.onload = () => ok(String(fr.result));
+        fr.readAsDataURL(blob);
+      });
+      doc.addImage(dataUrl, "PNG", pageWidth - marginX - 16, 12, 16, 16);
+    } catch {
+      /* si no carga el logo, el informe sale igual */
+    }
+    doc.text("LIVELLACHECKSTUDIO", marginX, y);
     y += 14;
 
     doc.setFontSize(20);

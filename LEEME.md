@@ -1,4 +1,4 @@
-# NEXOCHECKSTUDIO — Proyecto completo
+# LIVELLACHECKSTUDIO — Proyecto completo
 
 Este zip contiene el código completo del proyecto tal como está funcionando
 en nexocheckstudio.vercel.app al momento de generarlo.
