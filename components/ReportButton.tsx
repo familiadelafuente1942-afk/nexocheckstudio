@@ -34,25 +34,46 @@ export default function ReportButton({
 
     const { data: findings } = await supabase
       .from("findings")
-      .select("finding_type, severity, title, description, recommendation, source_documents")
-      .eq("project_id", projectId)
-      .order("severity", { ascending: true });
+      .select("id, document_id, finding_type, severity, title, description, recommendation, source_documents")
+      .eq("project_id", projectId);
 
     const { data: rfis } = await supabase
       .from("rfis")
-      .select("code, subject, status")
+      .select("code, subject, status, finding_id")
       .eq("project_id", projectId);
 
     const { data: documents } = await supabase
       .from("documents")
-      .select("name, discipline, revision")
-      .eq("project_id", projectId);
+      .select("id, name, discipline, revision, created_at")
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: true });
 
     const { data: quantityItems } = await supabase
       .from("quantity_items")
       .select("material, description, unit, quantity, waste_percent, confidence_score, source_documents")
       .eq("project_id", projectId)
       .order("material", { ascending: true });
+
+    // Cada documento recibe un número fijo (Plano 1, Plano 2…) para poder
+    // decir de cuál sale cada hallazgo, aunque haya dos archivos con el mismo nombre.
+    const planoIndex = new Map<string, number>();
+    (documents ?? []).forEach((d, i) => planoIndex.set(d.id, i + 1));
+    const planoLabel = (documentId: string | null, sourceDocs: string | null) => {
+      if (documentId && planoIndex.has(documentId)) {
+        const d = (documents ?? [])[planoIndex.get(documentId)! - 1];
+        return `Plano ${planoIndex.get(documentId)}: ${d.name} (${d.discipline}, Rev. ${d.revision ?? "A"})`;
+      }
+      if (sourceDocs) return `Planos (análisis conjunto): ${sourceDocs}`;
+      return "Plano no identificado";
+    };
+    const SEV_RANK: Record<string, number> = { CRITICA: 0, ALTA: 1, MEDIA: 2, BAJA: 3 };
+    const sortedFindings = [...(findings ?? [])].sort((a, b) => {
+      const pa = a.document_id ? planoIndex.get(a.document_id) ?? 99 : 100;
+      const pb = b.document_id ? planoIndex.get(b.document_id) ?? 99 : 100;
+      if (pa !== pb) return pa - pb;
+      return (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9);
+    });
+    const findingById = new Map((findings ?? []).map((f) => [f.id, f]));
 
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();
@@ -124,7 +145,7 @@ export default function ReportButton({
       doc.setTextColor(70, 70, 70);
       for (const d of documents) {
         addPageIfNeeded(6);
-        doc.text(`• ${d.name} — ${d.discipline} (Rev. ${d.revision ?? "A"})`, marginX, y);
+        doc.text(`Plano ${planoIndex.get(d.id)} — ${d.name} — ${d.discipline} (Rev. ${d.revision ?? "A"})`, marginX, y);
         y += 5.5;
       }
       y += 8;
@@ -137,7 +158,18 @@ export default function ReportButton({
       doc.text("Hallazgos", marginX, y);
       y += 8;
 
-      for (const f of findings) {
+      let lastPlano: string | null = null;
+      for (const f of sortedFindings) {
+        const planoKey = f.document_id ?? `conj:${f.source_documents ?? ""}`;
+        if (planoKey !== lastPlano) {
+          addPageIfNeeded(30);
+          doc.setFontSize(11);
+          doc.setTextColor(30, 60, 120);
+          const headLines = doc.splitTextToSize(planoLabel(f.document_id, f.source_documents), pageWidth - marginX * 2);
+          doc.text(headLines, marginX, y);
+          y += headLines.length * 5 + 3;
+          lastPlano = planoKey;
+        }
         addPageIfNeeded(24);
 
         doc.setFontSize(9);
@@ -162,12 +194,14 @@ export default function ReportButton({
           y += recLines.length * 4.5 + 2;
         }
 
-        if (f.source_documents) {
-          doc.setFontSize(8);
-          doc.setTextColor(130, 130, 130);
-          doc.text(`Documentos: ${f.source_documents}`, marginX, y);
-          y += 5;
-        }
+        doc.setFontSize(8);
+        doc.setTextColor(30, 60, 120);
+        const srcFinding = doc.splitTextToSize(
+          `Sale de: ${planoLabel(f.document_id, f.source_documents)}`,
+          pageWidth - marginX * 2
+        );
+        doc.text(srcFinding, marginX, y);
+        y += srcFinding.length * 4 + 1;
 
         y += 4;
       }
@@ -231,8 +265,15 @@ export default function ReportButton({
       doc.setTextColor(70, 70, 70);
       for (const r of rfis) {
         addPageIfNeeded(6);
-        doc.text(`${r.code ?? "RFI"} — ${r.subject} (${r.status})`, marginX, y);
-        y += 5.5;
+        const rf = r.finding_id ? findingById.get(r.finding_id) : null;
+        const rfLines = doc.splitTextToSize(
+          `${r.code ?? "RFI"} — ${r.subject} (${r.status})${
+            rf ? " — " + planoLabel(rf.document_id, rf.source_documents).split(" (")[0] : ""
+          }`,
+          pageWidth - marginX * 2
+        );
+        doc.text(rfLines, marginX, y);
+        y += rfLines.length * 4.5 + 1;
       }
     }
 

@@ -14,6 +14,7 @@ type Finding = {
   confidence_score: number;
   status: string;
   source_documents: string | null;
+  document_id: string | null;
   created_at: string;
 };
 
@@ -44,17 +45,29 @@ export default function FindingsPanel({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [rfiCreatedFor, setRfiCreatedFor] = useState<Set<string>>(new Set());
   const [creatingRfiFor, setCreatingRfiFor] = useState<string | null>(null);
+  const [planoNames, setPlanoNames] = useState<Record<string, string>>({});
 
   useEffect(() => {
     async function load() {
       setLoading(true);
       const { data } = await supabase
         .from("findings")
-        .select("id, finding_type, severity, title, description, recommendation, confidence_score, status, source_documents, created_at")
+        .select("id, finding_type, severity, title, description, recommendation, confidence_score, status, source_documents, document_id, created_at")
         .eq("project_id", projectId)
         .order("created_at", { ascending: false });
 
       setFindings(data ?? []);
+
+      const { data: docs } = await supabase
+        .from("documents")
+        .select("id, name, discipline")
+        .eq("project_id", projectId)
+        .order("created_at", { ascending: true });
+      const names: Record<string, string> = {};
+      (docs ?? []).forEach((d, i) => {
+        names[d.id] = `Plano ${i + 1}: ${d.name} (${d.discipline})`;
+      });
+      setPlanoNames(names);
 
       const { data: existingRfis } = await supabase
         .from("rfis")
@@ -137,7 +150,7 @@ export default function FindingsPanel({
                   <p className="text-graphite-100 text-sm truncate">{f.title}</p>
                   <p className="text-graphite-500 text-xs font-mono mt-0.5">
                     {TYPE_LABELS[f.finding_type] ?? f.finding_type} · Confianza {f.confidence_score}%
-                    {f.source_documents ? " · Análisis conjunto" : ""}
+                    {f.source_documents ? " · Análisis conjunto" : f.document_id && planoNames[f.document_id] ? " · " + planoNames[f.document_id].split(":")[0] : ""}
                   </p>
                 </div>
               </div>
@@ -151,6 +164,18 @@ export default function FindingsPanel({
             {isExpanded && (
               <div className="px-3.5 pb-3.5 space-y-2 border-t border-graphite-800 pt-3">
                 <p className="text-graphite-300 text-sm">{f.description}</p>
+
+                {!f.source_documents && f.document_id && planoNames[f.document_id] && (
+                  <div className="flex items-start gap-2 bg-graphite-800/50 rounded-md p-2.5">
+                    <FileText className="w-3.5 h-3.5 text-blueprint-400 mt-0.5 shrink-0" strokeWidth={1.5} />
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wide text-graphite-500 font-medium mb-1">
+                        Sale del plano
+                      </p>
+                      <p className="text-graphite-300 text-xs">{planoNames[f.document_id]}</p>
+                    </div>
+                  </div>
+                )}
 
                 {f.source_documents && (
                   <div className="flex items-start gap-2 bg-graphite-800/50 rounded-md p-2.5">
