@@ -1,23 +1,16 @@
 "use client";
 
-import { useState } from "react";
 import Sidebar from "./Sidebar";
-import { Menu } from "lucide-react";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
-  const [mobileOpen, setMobileOpen] = useState(false);
-
   return (
-    <div className="min-h-screen bg-graphite-950 flex">
-      <Sidebar mobileOpen={mobileOpen} onClose={() => setMobileOpen(false)} />
-      <div className="flex-1 min-w-0">
-        <div className="md:hidden h-12 flex items-center px-4 border-b border-graphite-700 bg-graphite-900">
-          <button onClick={() => setMobileOpen(true)} className="text-graphite-300 hover:text-graphite-100 p-1">
-            <Menu className="w-5 h-5" strokeWidth={1.5} />
-          </button>
-        </div>
-        {children}
+    <div className="min-h-screen bg-graphite-950">
+      <div className="h-14 flex items-center justify-center gap-2.5 border-b border-graphite-700 bg-graphite-900 sticky top-0 z-30">
+        <img src="/livella/icon-192.png" alt="Livella" width={28} height={28} className="rounded-lg shadow-lg" />
+        <span className="font-display text-sm tracking-wide text-graphite-100">LIVELLACHECKSTUDIO</span>
       </div>
+      <div className="max-w-6xl mx-auto pb-28">{children}</div>
+      <Sidebar />
     </div>
   );
 }

@@ -7,10 +7,13 @@ import { createClient } from "@/lib/supabase/client";
 import {
   LayoutDashboard, FileStack, Boxes, ShieldAlert, ListChecks, Package, Calculator,
   FileCheck2, GitCompareArrows, FileQuestion, Bot, FileBarChart, BookMarked, Users,
-  Settings, LogOut, X, Image as ImageIcon, Sun, Moon,
+  Settings, LogOut, X, Image as ImageIcon, Sun, Moon, MoreHorizontal,
 } from "lucide-react";
 
-export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; onClose: () => void; }) {
+type Item = { label: string; href: string; icon: typeof LayoutDashboard };
+
+// Barra de navegación abajo, como en las demás apps de Livella.
+export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const supabase = createClient();
@@ -32,25 +35,7 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; 
   const projectId = projectIdActual ?? ultimaObra;
   const base = projectId ? `/proyectos/${projectId}` : "/proyectos/nuevo";
 
-  const NAV_ITEMS: { label: string; href: string; icon: typeof LayoutDashboard; active: boolean; etapa?: string }[] = [
-    { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard, active: true },
-    { label: "Planos", href: "/planos", icon: FileStack, active: true },
-    { label: "Modelo BIM", href: "/bim", icon: Boxes, active: false, etapa: "5" },
-    { label: "Interferencias", href: "/interferencias", icon: ShieldAlert, active: true },
-    { label: "Hallazgos", href: `${base}#hallazgos`, icon: ListChecks, active: true },
-    { label: "Materiales", href: `${base}#computo`, icon: Package, active: true },
-    { label: "Cómputo", href: `${base}#computo`, icon: Calculator, active: true },
-    { label: "Documentación", href: `${base}#documentos`, icon: FileCheck2, active: true },
-    { label: "Renders", href: `${base}#renders`, icon: ImageIcon, active: true },
-    { label: "Comparador", href: `${base}#documentos`, icon: GitCompareArrows, active: true },
-    { label: "RFIs", href: `${base}#rfis`, icon: FileQuestion, active: true },
-    { label: "Asistente IA", href: "/asistente", icon: Bot, active: true },
-    { label: "Informes", href: "/informes", icon: FileBarChart, active: true },
-    { label: "Biblioteca Técnica", href: "/biblioteca", icon: BookMarked, active: false, etapa: "próx." },
-    { label: "Equipo", href: "/equipo", icon: Users, active: true },
-    { label: "Configuración", href: "/configuracion", icon: Settings, active: true },
-  ];
-
+  const [mas, setMas] = useState(false);
   const [claro, setClaro] = useState(false);
   useEffect(() => {
     setClaro(document.documentElement.getAttribute("data-tema") === "claro");
@@ -61,49 +46,88 @@ export default function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; 
     try { localStorage.setItem("lcs_tema", nuevo); } catch {}
     setClaro(!claro);
   }
-
   async function handleLogout() {
     await supabase.auth.signOut();
     router.push("/login");
     router.refresh();
   }
 
+  const PRINCIPALES: Item[] = [
+    { label: "Inicio", href: "/dashboard", icon: LayoutDashboard },
+    { label: "Planos", href: "/planos", icon: FileStack },
+    { label: "Hallazgos", href: `${base}#hallazgos`, icon: ListChecks },
+    { label: "Asistente", href: "/asistente", icon: Bot },
+  ];
+  const MAS: Item[] = [
+    { label: "Modelo BIM", href: "/bim", icon: Boxes },
+    { label: "Interferencias", href: "/interferencias", icon: ShieldAlert },
+    { label: "Materiales", href: `${base}#computo`, icon: Package },
+    { label: "Cómputo", href: `${base}#computo`, icon: Calculator },
+    { label: "Documentación", href: `${base}#documentos`, icon: FileCheck2 },
+    { label: "Renders", href: `${base}#renders`, icon: ImageIcon },
+    { label: "Comparador", href: `${base}#documentos`, icon: GitCompareArrows },
+    { label: "RFIs", href: `${base}#rfis`, icon: FileQuestion },
+    { label: "Informes", href: "/informes", icon: FileBarChart },
+    { label: "Biblioteca Técnica", href: "/biblioteca", icon: BookMarked },
+    { label: "Equipo", href: "/equipo", icon: Users },
+    { label: "Configuración", href: "/configuracion", icon: Settings },
+  ];
+  const actual = (href: string) => !href.includes("#") && pathname === href;
+
   return (
     <>
-      {mobileOpen && <div onClick={onClose} className="fixed inset-0 bg-black/60 z-40 md:hidden" />}
-      <aside className={`w-60 shrink-0 h-screen bg-graphite-900 border-r border-graphite-700 flex flex-col fixed md:sticky top-0 z-50 transition-transform duration-200 ${mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"}`}>
-        <div className="h-16 flex items-center justify-between gap-2 px-5 border-b border-graphite-700">
-          <div className="flex items-center gap-2">
-            <img src="/livella/icon-192.png" alt="Livella" width={28} height={28} className="rounded-lg shadow-lg" />
-            <span className="font-display text-sm tracking-tight text-graphite-100">LIVELLACHECKSTUDIO</span>
+      {mas && (
+        <div className="fixed inset-0 z-40" onClick={() => setMas(false)}>
+          <div className="absolute inset-0 bg-black/50" />
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="absolute left-1/2 -translate-x-1/2 bottom-24 w-[min(94vw,560px)] max-h-[70vh] overflow-y-auto bg-graphite-900 border border-graphite-700 rounded-lg p-4"
+          >
+            <div className="flex items-center justify-between mb-3">
+              <p className="font-display text-sm text-graphite-100">Más</p>
+              <button onClick={() => setMas(false)} className="text-graphite-300 p-1"><X className="w-4 h-4" strokeWidth={1.5} /></button>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+              {MAS.map((it) => {
+                const Icon = it.icon;
+                return (
+                  <Link key={it.label} href={it.href} onClick={() => setMas(false)} className="flex flex-col items-center gap-1.5 py-2 text-center">
+                    <span className="ico-glass big"><Icon className="w-5 h-5" strokeWidth={1.5} /></span>
+                    <span className="text-[11px] text-graphite-100 leading-tight">{it.label}</span>
+                  </Link>
+                );
+              })}
+              <button onClick={cambiarTema} className="flex flex-col items-center gap-1.5 py-2 text-center">
+                <span className="ico-glass big">{claro ? <Moon className="w-5 h-5" strokeWidth={1.5} /> : <Sun className="w-5 h-5" strokeWidth={1.5} />}</span>
+                <span className="text-[11px] text-graphite-100 leading-tight">{claro ? "Modo oscuro" : "Modo claro"}</span>
+              </button>
+              <button onClick={handleLogout} className="flex flex-col items-center gap-1.5 py-2 text-center">
+                <span className="ico-glass big"><LogOut className="w-5 h-5" strokeWidth={1.5} /></span>
+                <span className="text-[11px] text-graphite-100 leading-tight">Cerrar sesión</span>
+              </button>
+            </div>
           </div>
-          <button onClick={onClose} className="md:hidden text-graphite-400 p-1">
-            <X className="w-4 h-4" strokeWidth={1.5} />
-          </button>
         </div>
-        <nav className="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isCurrent = pathname === item.href.split("#")[0] && !item.href.includes("#");
+      )}
+
+      <nav className="fixed bottom-3 left-0 right-0 z-50 flex justify-center pointer-events-none" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+        <div className="nav-bottom pointer-events-auto flex items-center gap-1 p-1.5">
+          {PRINCIPALES.map((it) => {
+            const Icon = it.icon;
+            const on = actual(it.href);
             return (
-              <Link key={item.label} href={item.active ? item.href : "#"} onClick={onClose} aria-disabled={!item.active}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-colors ${isCurrent ? "bg-graphite-800 text-graphite-100" : item.active ? "text-graphite-300 hover:bg-graphite-800 hover:text-graphite-100" : "text-graphite-500 cursor-default"}`}>
-                <span className="ico-glass"><Icon className="w-4 h-4 shrink-0" strokeWidth={1.5} /></span>
-                <span className="truncate">{item.label}</span>
-                {!item.active && item.etapa && <span className="ml-auto text-[10px] font-mono text-graphite-600">ETAPA {item.etapa}</span>}
+              <Link key={it.label} href={it.href} className={`nav-item ${on ? "on" : ""}`}>
+                <span className="ico-glass"><Icon className="w-[18px] h-[18px]" strokeWidth={1.5} /></span>
+                <span>{it.label}</span>
               </Link>
             );
           })}
-        </nav>
-        <div className="p-3 border-t border-graphite-700">
-          <button onClick={cambiarTema} className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-graphite-400 hover:bg-graphite-800 hover:text-graphite-100 w-full transition-colors">
-            <span className="ico-glass">{claro ? <Moon className="w-4 h-4" strokeWidth={1.5} /> : <Sun className="w-4 h-4" strokeWidth={1.5} />}</span> {claro ? "Modo oscuro" : "Modo claro"}
-          </button>
-          <button onClick={handleLogout} className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm text-graphite-400 hover:bg-graphite-800 hover:text-graphite-100 w-full transition-colors">
-            <span className="ico-glass"><LogOut className="w-4 h-4" strokeWidth={1.5} /></span> Cerrar sesión
+          <button onClick={() => setMas(!mas)} className={`nav-item ${mas ? "on" : ""}`}>
+            <span className="ico-glass"><MoreHorizontal className="w-[18px] h-[18px]" strokeWidth={1.5} /></span>
+            <span>Más</span>
           </button>
         </div>
-      </aside>
+      </nav>
     </>
   );
 }
