@@ -29,6 +29,7 @@ export default function QuantitiesPanel({ projectId }: { projectId: string }) {
   const supabase = createClient();
   const [items, setItems] = useState<QuantityItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [total, setTotal] = useState(false);
 
   useEffect(() => {
     async function load() {
@@ -60,8 +61,25 @@ export default function QuantitiesPanel({ projectId }: { projectId: string }) {
     );
   }
 
+  // Total general: suma el mismo material y unidad de todos los planos.
+  const filas: QuantityItem[] = total
+    ? Array.from(
+        items.reduce((m, it) => {
+          const k = it.material.trim().toLowerCase() + "|" + it.unit;
+          const a = m.get(k);
+          if (a) { a.quantity += Number(it.quantity) || 0; a.source_documents = null; }
+          else m.set(k, { ...it, quantity: Number(it.quantity) || 0, description: null });
+          return m;
+        }, new Map<string, QuantityItem>()).values()
+      ).sort((a, b) => a.material.localeCompare(b.material))
+    : items;
+
   return (
     <div className="bg-graphite-900 border border-graphite-700 rounded-lg overflow-hidden">
+      <div className="flex gap-2 p-2.5 border-b border-graphite-700">
+        <button onClick={() => setTotal(false)} className={`px-3 py-1.5 text-xs rounded-md border ${!total ? "border-blueprint-500/50 text-blueprint-400 bg-blueprint-500/10" : "border-graphite-600 text-graphite-300"}`}>Por plano</button>
+        <button onClick={() => setTotal(true)} className={`px-3 py-1.5 text-xs rounded-md border ${total ? "border-blueprint-500/50 text-blueprint-400 bg-blueprint-500/10" : "border-graphite-600 text-graphite-300"}`}>Total general (sumado)</button>
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
@@ -81,7 +99,7 @@ export default function QuantitiesPanel({ projectId }: { projectId: string }) {
             </tr>
           </thead>
           <tbody>
-            {items.map((item) => (
+            {filas.map((item) => (
               <tr key={item.id} className="border-b border-graphite-800 last:border-0">
                 <td className="px-3.5 py-3">
                   <p className="text-graphite-100">{item.material}</p>

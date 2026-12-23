@@ -11,6 +11,7 @@ import DeleteProjectButton from "@/components/DeleteProjectButton";
 import EditProjectButton from "@/components/EditProjectButton";
 import DocumentCompletenessPanel from "@/components/DocumentCompletenessPanel";
 import RendersPanel from "@/components/RendersPanel";
+import PlanoIndividual from "@/components/PlanoIndividual";
 
 export default async function ObraDetallePage({ params }: { params: { id: string } }) {
   const supabase = createClient();
@@ -88,6 +89,11 @@ export default async function ObraDetallePage({ params }: { params: { id: string
           <DocumentCompletenessPanel projectId={project.id} />
           <DocumentsPanel projectId={project.id} organizationId={project.organization_id} />
         </div>
+
+        <section id="plano" className="space-y-3">
+          <h2 className="font-display text-sm text-graphite-200">Un solo plano: informe y cómputo por separado</h2>
+          <PlanoIndividual projectId={project.id} projectName={project.name} />
+        </section>
 
         <section id="renders" className="space-y-3">
           <RendersPanel projectId={project.id} organizationId={project.organization_id} />

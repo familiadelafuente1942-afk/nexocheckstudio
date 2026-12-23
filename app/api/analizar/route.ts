@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
 
   const { data: doc, error: docError } = await supabase
     .from("documents")
-    .select("id, name, discipline, file_path, project_id, organization_id")
+    .select("id, name, discipline, file_path, project_id, organization_id, mime_type")
     .eq("id", documentId)
     .single();
 
@@ -82,14 +82,16 @@ Generá como máximo 8 observaciones, priorizando las más importantes.`;
           {
             role: "user",
             content: [
-              {
-                type: "document",
-                source: {
-                  type: "base64",
-                  media_type: "application/pdf",
-                  data: base64,
-                },
-              },
+              doc.mime_type && doc.mime_type.startsWith("image/")
+                ? { type: "image", source: { type: "base64", media_type: doc.mime_type, data: base64 } }
+                : {
+                    type: "document",
+                    source: {
+                      type: "base64",
+                      media_type: "application/pdf",
+                      data: base64,
+                    },
+                  },
               {
                 type: "text",
                 text: `Analizá este documento técnico. Nombre del archivo: "${doc.name}". Disciplina declarada: ${doc.discipline}.`,
@@ -122,6 +124,19 @@ Generá como máximo 8 observaciones, priorizando las más importantes.`;
     }
 
     const findings = parsed.findings ?? [];
+
+    // Si este plano ya se analizó antes, el informe nuevo reemplaza al anterior (sin duplicar).
+    // Se conservan los hallazgos que ya tienen un RFI generado.
+    {
+      const { data: previos } = await supabase.from("findings").select("id").eq("document_id", doc.id);
+      const ids = (previos ?? []).map((x) => x.id);
+      if (ids.length > 0) {
+        const { data: conRfi } = await supabase.from("rfis").select("finding_id").in("finding_id", ids);
+        const protegidos = new Set((conRfi ?? []).map((r) => r.finding_id));
+        const borrar = ids.filter((id) => !protegidos.has(id));
+        if (borrar.length > 0) await supabase.from("findings").delete().in("id", borrar);
+      }
+    }
 
     if (findings.length > 0) {
       const rows = findings.map((f) => ({
