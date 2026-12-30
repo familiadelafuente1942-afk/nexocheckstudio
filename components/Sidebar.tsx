@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import {
   LayoutDashboard, FileStack, Boxes, ShieldAlert, ListChecks, Package, Calculator,
   FileCheck2, GitCompareArrows, FileQuestion, Bot, FileBarChart, BookMarked, Users,
-  Settings, LogOut, X, Image as ImageIcon, Sun, Moon, MoreHorizontal,
+  Settings, LogOut, X, Image as ImageIcon, Sun, Moon, MoreHorizontal, QrCode,
 } from "lucide-react";
 
 type Item = { label: string; href: string; icon: typeof LayoutDashboard };
@@ -55,6 +55,7 @@ export default function Sidebar() {
   const PRINCIPALES: Item[] = [
     { label: "Inicio", href: "/dashboard", icon: LayoutDashboard },
     { label: "Planos", href: "/planos", icon: FileStack },
+    { label: "Fichas QR", href: "/fichas", icon: QrCode },
     { label: "Hallazgos", href: `${base}#hallazgos`, icon: ListChecks },
     { label: "Asistente", href: "/asistente", icon: Bot },
   ];
