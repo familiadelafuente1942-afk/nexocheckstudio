@@ -28,3 +28,6 @@ haciendo, que reintentar el zip entero de nuevo.
 ## Buckets de Supabase Storage necesarios
 
 - `documentos` (privado)
+
+## Fichas QR
+Ejecutar una sola vez en el SQL Editor de Supabase el archivo `etapa_fichas_qr.sql` (crea la tabla fichas_qr, la función pública ficha_publica y el bucket fichas). Luego: menú «Fichas QR».
