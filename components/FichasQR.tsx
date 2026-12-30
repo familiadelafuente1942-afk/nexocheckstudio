@@ -46,41 +46,68 @@ export default function FichasQR({ orgId, projects }: { orgId: string; projects:
   useEffect(() => { cargarDocs(); }, [projectId]);
   useEffect(() => { cargarLista(); }, []);
 
-  async function subir(file: File) {
-    setBusy("subiendo"); setErr(null);
+  const [nuevos, setNuevos] = useState<string[]>([]);
+  const [prog, setProg] = useState("");
+  async function subirUno(file: File, userId: string): Promise<string> {
+    if (!(file.type === "application/pdf" || file.type.startsWith("image/"))) throw new Error(`${file.name}: solo PDF o fotos (JPG/PNG). Si es DWG, subilo en Documentación para que se convierta.`);
+    const path = `${orgId}/${projectId}/${Date.now()}_${Math.random().toString(36).slice(2, 6)}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+    const up = await supabase.storage.from("documentos").upload(path, file);
+    if (up.error) throw new Error(`${file.name}: no se pudo subir el archivo.`);
+    const ins = await supabase.from("documents").insert({ project_id: projectId, organization_id: orgId, name: file.name, discipline: "ARQUITECTURA", file_path: path, mime_type: file.type, file_size: file.size, uploaded_by: userId }).select("id").single();
+    if (ins.error) throw new Error(`${file.name}: se subió pero no se pudo registrar.`);
+    return ins.data.id as string;
+  }
+  async function subir(files: File[]) {
+    setBusy("subiendo"); setErr(null); setNuevos([]);
     try {
-      if (!(file.type === "application/pdf" || file.type.startsWith("image/"))) throw new Error("Solo PDF o fotos (JPG/PNG). Si es DWG, subilo en Documentación para que se convierta.");
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Tu sesión expiró. Volvé a iniciar sesión.");
-      const path = `${orgId}/${projectId}/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
-      const up = await supabase.storage.from("documentos").upload(path, file);
-      if (up.error) throw new Error("No se pudo subir el archivo.");
-      const ins = await supabase.from("documents").insert({ project_id: projectId, organization_id: orgId, name: file.name, discipline: "ARQUITECTURA", file_path: path, mime_type: file.type, file_size: file.size, uploaded_by: user.id }).select("id").single();
-      if (ins.error) throw new Error("El archivo se subió pero no se pudo registrar.");
-      await cargarDocs(); setDocId(ins.data.id);
+      const ids: string[] = [], fallas: string[] = [];
+      for (let i = 0; i < files.length; i++) {
+        setProg(`Subiendo ${i + 1} de ${files.length}…`);
+        try { ids.push(await subirUno(files[i], user.id)); } catch (e) { fallas.push((e as Error).message); }
+      }
+      await cargarDocs(); setNuevos(ids); if (ids[0]) setDocId(ids[0]);
+      if (fallas.length) setErr(fallas.join(" · "));
     } catch (e) { setErr((e as Error).message); }
-    setBusy("");
+    setProg(""); setBusy("");
   }
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  async function analizar(doc: Doc, pag: number) {
+    const { data: s } = await supabase.storage.from("documentos").createSignedUrl(doc.file_path, 600);
+    if (!s) throw new Error("No se pudo acceder al plano.");
+    const { canvas, paginas: n } = await renderizarPlano(s.signedUrl, doc.mime_type, pag);
+    const r = await fetch("/api/ficha-qr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: doc.id, imageBase64: imagenParaIA(canvas), obra: proyecto?.name }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || "No se pudo analizar el plano.");
+    const f: Ficha = { ...d.ficha, obra: proyecto?.name, gn: d.ficha.gn || {}, vistas: d.ficha.vistas || [], pendientes: d.ficha.pendientes || [] };
+    const bl: (Blob | null)[] = [], pv: (string | null)[] = [];
+    for (const v of f.vistas) {
+      try { const b = Array.isArray(v.bbox) && v.bbox.length === 4 ? await recortar(canvas, v.bbox) : null; bl.push(b); pv.push(b ? URL.createObjectURL(b) : null); } catch { bl.push(null); pv.push(null); }
+    }
+    return { f, bl, pv, n, canvas };
+  }
   async function generar() {
     const doc = docs.find((d) => d.id === docId); if (!doc) return;
     setBusy("analizando"); setErr(null); setFicha(null);
     try {
-      const { data: s } = await supabase.storage.from("documentos").createSignedUrl(doc.file_path, 600);
-      if (!s) throw new Error("No se pudo acceder al plano.");
-      const { canvas, paginas: n } = await renderizarPlano(s.signedUrl, doc.mime_type, pagina);
-      canvasRef.current = canvas; setPaginas(n);
-      const r = await fetch("/api/ficha-qr", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ documentId: doc.id, imageBase64: imagenParaIA(canvas), obra: proyecto?.name }) });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.error || "No se pudo analizar el plano.");
-      const f: Ficha = { ...d.ficha, obra: proyecto?.name, gn: d.ficha.gn || {}, vistas: d.ficha.vistas || [], pendientes: d.ficha.pendientes || [] };
-      const bl: (Blob | null)[] = [], pv: (string | null)[] = [];
-      for (const v of f.vistas) {
-        try { const b = Array.isArray(v.bbox) && v.bbox.length === 4 ? await recortar(canvas, v.bbox) : null; bl.push(b); pv.push(b ? URL.createObjectURL(b) : null); } catch { bl.push(null); pv.push(null); }
-      }
-      setBlobs(bl); setPreviews(pv); setFicha(f);
+      const { f, bl, pv, n, canvas } = await analizar(doc, pagina);
+      canvasRef.current = canvas; setPaginas(n); setBlobs(bl); setPreviews(pv); setFicha(f);
     } catch (e) { setErr((e as Error).message); }
+    setBusy("");
+  }
+  async function generarTodos() {
+    const lote = docs.filter((d) => nuevos.includes(d.id));
+    setBusy("lote"); setErr(null); setFicha(null);
+    const fallas: string[] = []; let ok = 0;
+    for (let i = 0; i < lote.length; i++) {
+      setProg(`Armando ficha ${i + 1} de ${lote.length}: ${lote[i].name}`);
+      try { const { f, bl } = await analizar(lote[i], 1); await guardarFicha(f, bl, lote[i]); ok++; } catch (e) { fallas.push(`${lote[i].name}: ${(e as Error).message}`); }
+    }
+    setNuevos([]); setProg(""); await cargarLista();
+    setErr(fallas.length ? fallas.join(" · ") : null);
+    if (ok && !fallas.length) setErr(null);
     setBusy("");
   }
 
@@ -88,39 +115,42 @@ export default function FichasQR({ orgId, projects }: { orgId: string; projects:
   function setVista(i: number, p: Partial<Vista>) { setFicha((f) => (f ? { ...f, vistas: f.vistas.map((v, j) => (j === i ? { ...v, ...p } : v)) } : f)); }
   function quitarVista(i: number) { setFicha((f) => (f ? { ...f, vistas: f.vistas.filter((_, j) => j !== i) } : f)); setBlobs((b) => b.filter((_, j) => j !== i)); setPreviews((p) => p.filter((_, j) => j !== i)); }
 
+  async function guardarFicha(ficha: Ficha, blobs: (Blob | null)[], doc: Doc | undefined) {
+    const token = hex();
+    const vistas: Vista[] = [];
+    for (let i = 0; i < ficha.vistas.length; i++) {
+      const v = ficha.vistas[i]; let img: string | undefined;
+      if (blobs[i]) {
+        const path = `${token}/v${i + 1}.jpg`;
+        const up = await supabase.storage.from("fichas").upload(path, blobs[i]!, { contentType: "image/jpeg" });
+        if (up.error) throw new Error("No se pudo subir una imagen. ¿Está creado el almacenamiento «fichas»? (falta correr el SQL de Fichas QR en Supabase)");
+        img = supabase.storage.from("fichas").getPublicUrl(path).data.publicUrl;
+      }
+      vistas.push({ titulo: v.titulo, descripcion: v.descripcion, img });
+    }
+    let planoPdf: string | undefined;
+    if (doc) {
+      const { data: s } = await supabase.storage.from("documentos").createSignedUrl(doc.file_path, 120);
+      if (s) {
+        const bl = await (await fetch(s.signedUrl)).blob();
+        const ext = doc.mime_type === "application/pdf" ? "pdf" : "jpg";
+        const path = `${token}/plano.${ext}`;
+        const up = await supabase.storage.from("fichas").upload(path, bl, { contentType: doc.mime_type || undefined });
+        if (!up.error) planoPdf = supabase.storage.from("fichas").getPublicUrl(path).data.publicUrl;
+      }
+    }
+    const data: Ficha = { ...ficha, vistas, planoPdf };
+    const ins = await supabase.from("fichas_qr").insert({ organization_id: orgId, project_id: projectId, document_id: doc?.id || null, token, nombre: ficha.nombre || "Ficha", data }).select("id, token, nombre, created_at, data").single();
+    if (ins.error) throw new Error("No se pudo guardar la ficha. ¿Está creada la tabla de fichas? (falta correr el SQL de Fichas QR en Supabase)");
+    return ins.data as Guardada;
+  }
   async function guardar() {
     if (!ficha) return;
-    const doc = docs.find((d) => d.id === docId);
     setBusy("guardando"); setErr(null);
     try {
-      const token = hex();
-      const vistas: Vista[] = [];
-      for (let i = 0; i < ficha.vistas.length; i++) {
-        const v = ficha.vistas[i]; let img: string | undefined;
-        if (blobs[i]) {
-          const path = `${token}/v${i + 1}.jpg`;
-          const up = await supabase.storage.from("fichas").upload(path, blobs[i]!, { contentType: "image/jpeg" });
-          if (up.error) throw new Error("No se pudo subir una imagen. ¿Está creado el almacenamiento «fichas»?");
-          img = supabase.storage.from("fichas").getPublicUrl(path).data.publicUrl;
-        }
-        vistas.push({ titulo: v.titulo, descripcion: v.descripcion, img });
-      }
-      let planoPdf: string | undefined;
-      if (doc) {
-        const { data: s } = await supabase.storage.from("documentos").createSignedUrl(doc.file_path, 120);
-        if (s) {
-          const bl = await (await fetch(s.signedUrl)).blob();
-          const ext = doc.mime_type === "application/pdf" ? "pdf" : "jpg";
-          const path = `${token}/plano.${ext}`;
-          const up = await supabase.storage.from("fichas").upload(path, bl, { contentType: doc.mime_type || undefined });
-          if (!up.error) planoPdf = supabase.storage.from("fichas").getPublicUrl(path).data.publicUrl;
-        }
-      }
-      const data: Ficha = { ...ficha, vistas, planoPdf };
-      const ins = await supabase.from("fichas_qr").insert({ organization_id: orgId, project_id: projectId, document_id: docId || null, token, nombre: ficha.nombre || "Ficha", data }).select("id, token, nombre, created_at, data").single();
-      if (ins.error) throw new Error("No se pudo guardar la ficha. ¿Está creada la tabla de fichas?");
+      const g = await guardarFicha(ficha, blobs, docs.find((d) => d.id === docId));
       setFicha(null); setBlobs([]); setPreviews([]);
-      await cargarLista(); setQr(ins.data as Guardada);
+      await cargarLista(); setQr(g);
     } catch (e) { setErr((e as Error).message); }
     setBusy("");
   }
@@ -153,10 +183,12 @@ export default function FichasQR({ orgId, projects }: { orgId: string; projects:
             {docs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
           {paginas > 1 && <label className="text-xs text-graphite-300 flex items-center gap-1">Página<input type="number" min={1} max={paginas} value={pagina} onChange={(e) => setPagina(Number(e.target.value) || 1)} className="w-14 bg-graphite-800 border border-graphite-600 rounded px-2 py-1 text-graphite-100" /></label>}
-          <input ref={fileRef} type="file" accept="application/pdf,image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) subir(f); e.target.value = ""; }} />
+          <input ref={fileRef} type="file" accept="application/pdf,image/*" multiple hidden onChange={(e) => { const f = Array.from(e.target.files ?? []); if (f.length) subir(f); e.target.value = ""; }} />
           <button onClick={() => fileRef.current?.click()} disabled={!!busy || !projectId} className={btn}>{busy === "subiendo" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}Subir plano nuevo</button>
           <button onClick={generar} disabled={!!busy || !docId} className={btnP}>{busy === "analizando" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}{busy === "analizando" ? "Analizando el plano…" : "Generar ficha y QR"}</button>
+          {nuevos.length > 1 && <button onClick={generarTodos} disabled={!!busy} className={btnP}>{busy === "lote" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}Generar y guardar los {nuevos.length} planos</button>}
         </div>
+        {prog && <p className="text-xs text-graphite-300">{prog}</p>}
         {err && <p className="text-xs text-signal-critical">{err}</p>}
       </div>
 
